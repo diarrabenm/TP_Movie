@@ -1,114 +1,123 @@
-# TP_Movie
-Construire une mini-API HTTP en Node.js + TypeScript + PostgreSQL qui expose :  La liste des films (/movies)  Les séances d’un film (/movies/:id/screenings)  Avec une architecture simple et propre : séparation Domain / Infrastructure / Router, SQL uniquement dans les repositories, et Zod pour valider les frontiers runtime.
+TP_Movie
 
+L’objectif de ce TP était de créer une mini API HTTP en utilisant Node.js, TypeScript et PostgreSQL.
+Cette API permet d’accéder à différentes informations sur des films, notamment :
 
+la liste des films (/movies)
 
+les séances associées à un film (/movies/:id/screenings)
 
+Le projet suit une architecture simple et organisée, avec une séparation claire entre :
 
+Domain : logique métier
 
-## ⚡ Problèmes rencontrés et corrigés
+Infrastructure : accès à la base de données
 
-### 1️⃣ Ports occupés et démarrage du serveur
+Router : gestion des routes HTTP
 
-**Problème :**
+Les requêtes SQL sont uniquement écrites dans les repositories, afin de garder le reste du code propre.
+Pour la validation des données reçues dans les requêtes, la bibliothèque Zod est utilisée afin de sécuriser les entrées au runtime.
+
+Problèmes rencontrés et solutions
+1. Conflit de port lors du démarrage du serveur
+
+Au moment de lancer le serveur, l’erreur suivante est apparue :
 
 Error: listen EADDRINUSE: address already in use :::3001
 
-- Cause : un autre serveur tournait sur le port 3001.
+Cette erreur signifie qu’un autre processus utilisait déjà le port 3001.
 
-**Solution :**
-- Changer le port dans `server.ts :
-``ts
-const PORT = 3003; Exemple
+Pour résoudre ce problème, il a simplement fallu changer le port utilisé par le serveur dans le fichier server.ts.
+const PORT = 3003;
 
+2. Différence entre les noms de colonnes de la base et TypeScript
 
-2️  Correspondance colonnes DB → TypeScript
+Un autre problème est apparu lors de la correspondance entre les colonnes de la base de données et les propriétés utilisées dans TypeScript.
 
-Problème :
+La base de données utilise le format snake_case :
 
-Un littéral d'objet peut uniquement spécifier des propriétés connues,
-mais 'duration_minutes' n'existe pas dans le type '{ durationMinutes: number; ... }'.
+duration_minutes
 
-Cause : La DB utilise snake_case (duration_minutes, release_date) alors que le code TypeScript utilise camelCase (durationMinutes, releaseDate).
+release_date
 
-Solution :
+Alors que le code TypeScript utilise le format camelCase :
 
-Mapper correctement les colonnes dans MovieRepository via mapRowToMovie et lors des insert / update :
+durationMinutes
 
-durationMinutes: data.durationMinutes, // map vers duration_minutes en DB
-releaseDate: data.releaseDate ? new Date(data.releaseDate) : null // map vers release_date
-3️ Gestion des dates
+releaseDate
 
-Problème : Les dates dans la DB s'affichaient toujours null dans les réponses JSON.
+Cela provoquait une erreur de type lors de la création des objets.
 
-Solution :
+La solution a été de mapper correctement les données dans le MovieRepository, notamment dans la fonction mapRowToMovie, afin de convertir les noms de colonnes vers les propriétés utilisées dans le code.
 
-Vérifier que la colonne DB est un Date et transformer en string ISO (YYYY-MM-DD) dans mapRowToMovie :
+Exemple :  
+durationMinutes: data.durationMinutes,
+releaseDate: data.releaseDate ? new Date(data.releaseDate) : null
+
+3. Gestion des dates
+
+Un problème est également apparu avec les dates stockées dans la base de données, qui apparaissaient toujours null dans les réponses JSON.
+
+Pour corriger cela, il a fallu vérifier que la valeur récupérée est bien une date valide, puis la convertir en format ISO (YYYY-MM-DD) avant de l’envoyer dans la réponse.
 
 let releaseDate: string | null = null;
+
 if (row.releaseDate instanceof Date && !isNaN(row.releaseDate.getTime())) {
   releaseDate = row.releaseDate.toISOString().split("T")[0];
 }
 
-4
-  Test des endpoints
+Tests des endpoints
 
-Endpoints principaux :
+Plusieurs endpoints ont été mis en place pour tester le fonctionnement de l’API.
 
 Méthode	Route	Description
-GET	/health	Vérifie que le serveur est en ligne
-GET	/movies	Liste tous les films
-GET	/movies/:id	Récupère un film par ID
-POST	/movies	Crée un film
+GET	/health	Vérifie que le serveur fonctionne
+GET	/movies	Retourne la liste des films
+GET	/movies/:id	Récupère un film spécifique
+POST	/movies	Ajoute un nouveau film
 PUT	/movies/:id	Remplace un film existant
 PATCH	/movies/:id	Met à jour partiellement un film
 DELETE	/movies/:id	Supprime un film
 GET	/movies/:id/screenings	Liste les séances d’un film
-🛠️ Installation et exécution
 
-Cloner le projet
+Ces endpoints ont été testés avec curl afin de vérifier le bon fonctionnement de l’API.
 
+Installation et exécution du projet
+1. Cloner le projet
 git clone <repo-url>
 cd Movie
-
-Installer les dépendances
-
+2. Installer les dépendances
 npm install
+3. Configurer les variables d’environnement
 
-Variables d'environnement (.env)
+Créer un fichier .env avec les informations de connexion à la base de données :
 
 DB_HOST=localhost
 DB_PORT=5434
 DB_USER=postgres
 DB_PASSWORD=postgres
 DB_NAME=db
-
-Lancer PostgreSQL via Docker
-
+4. Lancer PostgreSQL avec Docker
 docker run -d --name db-postgres -p 5434:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=db postgres:17-alpine
-
-Démarrer le serveur
-
+5. Démarrer le serveur
 npm run dev
 
-Serveur accessible sur http://localhost:3003/.
+Le serveur sera accessible à l’adresse suivante :
 
-✅ Vérifications
+http://localhost:3003/
+Vérification du fonctionnement
 
-Tester l’état du serveur :
+Pour vérifier que tout fonctionne correctement, plusieurs requêtes peuvent être testées.
 
+Vérifier l’état du serveur
 curl http://localhost:3003/health
-
-Tester la récupération des films :
-
+Récupérer la liste des films
 curl http://localhost:3003/movies
-
-Tester la création d’un film :
-
+Créer un nouveau film
 curl -X POST http://localhost:3003/movies -H "Content-Type: application/json" -d '{"title":"Nouvelle Film","durationMinutes":120}'
- Résultat attendu
+Exemple de réponse
 
-Exemple de réponse pour /movies :
+Exemple de réponse retournée par l’endpoint /movies :
 
 [
   {
@@ -118,21 +127,12 @@ Exemple de réponse pour /movies :
     "durationMinutes": 148,
     "rating": "PG-13",
     "releaseDate": "2010-07-16"
-  },
-  {
-    "id": 2,
-    "title": "Interstellar",
-    "description": "Exploration through space and time.",
-    "durationMinutes": 169,
-    "rating": "PG-13",
-    "releaseDate": "2014-11-07"
   }
 ]
-📌 Remarques
+Remarques
 
-Toutes les erreurs de serveur retournent :
+Toutes les erreurs internes du serveur renvoient la réponse suivante :
 
 {"ok":false,"error":"Internal Server Error"}
 
-Les erreurs liées aux données (JSON invalid, champs manquants) retournent un code 400 avec un message détaillé.
-
+Les erreurs liées aux données envoyées par le client (JSON invalide, champs manquants, etc.) renvoient un code HTTP 400 accompagné d’un message expliquant le problème.
